@@ -1,0 +1,158 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  OPERATOR
+  ADMIN
+}
+
+enum AssetStatus {
+  OPERATIONAL
+  WARNING
+  CRITICAL
+  MAINTENANCE
+  OFFLINE
+}
+
+enum IssueStatus {
+  OPEN
+  ACKNOWLEDGED
+  IN_PROGRESS
+  RESOLVED
+}
+
+enum IssueSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum AnomalyType {
+  TEMPERATURE_HIGH
+  VIBRATION_HIGH
+  PRESSURE_HIGH
+}
+
+model Organization {
+  id        String   @id @default(uuid())
+  name      String
+  slug      String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users             User[]
+  facilities        Facility[]
+  assets            Asset[]
+  telemetry         Telemetry[]
+  maintenanceIssues MaintenanceIssue[]
+}
+
+model User {
+  id             String   @id @default(uuid())
+  organizationId String
+  email          String   @unique
+  passwordHash   String
+  name           String
+  role           UserRole @default(OPERATOR)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization   Organization       @relation(fields: [organizationId], references: [id])
+  assignedIssues MaintenanceIssue[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId])
+}
+
+model Facility {
+  id             String   @id @default(uuid())
+  organizationId String
+  name           String
+  location       String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  assets       Asset[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId])
+}
+
+model Asset {
+  id             String      @id @default(uuid())
+  organizationId String
+  facilityId     String
+  name           String
+  type           String
+  serialNumber   String
+  status         AssetStatus @default(OPERATIONAL)
+  maxTemperature Float?
+  maxVibration   Float?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  organization      Organization       @relation(fields: [organizationId], references: [id])
+  facility          Facility           @relation(fields: [organizationId, facilityId], references: [organizationId, id])
+  telemetry         Telemetry[]
+  maintenanceIssues MaintenanceIssue[]
+
+  @@unique([organizationId, serialNumber])
+  @@unique([organizationId, id])
+  @@index([organizationId, facilityId])
+  @@index([organizationId, status])
+}
+
+model Telemetry {
+  id             BigInt   @id @default(autoincrement())
+  organizationId String
+  assetId        String
+  idempotencyKey String?
+  recordedAt     DateTime
+  temperature    Float
+  vibration      Float
+  pressure       Float?
+  isAbnormal     Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  asset        Asset        @relation(fields: [organizationId, assetId], references: [organizationId, id])
+
+  @@unique([assetId, idempotencyKey])
+  @@index([organizationId, assetId, recordedAt(sort: Desc)])
+  @@index([organizationId, recordedAt(sort: Desc)])
+}
+
+model MaintenanceIssue {
+  id              String        @id @default(uuid())
+  organizationId  String
+  assetId         String
+  assignedToId    String?
+  anomalyType     AnomalyType
+  status          IssueStatus   @default(OPEN)
+  severity        IssueSeverity @default(MEDIUM)
+  title           String
+  description     String?
+  occurrenceCount Int           @default(1)
+  isEpisodeActive Boolean       @default(true)
+  episodeEndedAt  DateTime?
+  firstDetectedAt DateTime      @default(now())
+  lastDetectedAt  DateTime      @default(now())
+  resolvedAt      DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  asset        Asset        @relation(fields: [organizationId, assetId], references: [organizationId, id])
+  assignedTo   User?        @relation(fields: [organizationId, assignedToId], references: [organizationId, id])
+
+  @@index([organizationId, status])
+  @@index([organizationId, assetId, anomalyType, status])
+}

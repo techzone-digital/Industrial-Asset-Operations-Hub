@@ -1,0 +1,15 @@
+import express, { Request, Response } from 'express';
+
+const app = express();
+
+app.use(express.json());
+
+app.get('/api/health', (_req: Request, res: Response) => {
+  res.status(200).json({
+    success: true,
+    message: 'Industrial Asset Operations Hub API is running',
+  });
+});
+
+export default app;
+
