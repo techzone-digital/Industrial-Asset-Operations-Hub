@@ -24,4 +24,3 @@ backend/prisma/*.db-journal
 .idea/
 .DS_Store
 Thumbs.db
-

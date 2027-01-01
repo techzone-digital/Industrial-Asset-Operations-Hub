@@ -12,4 +12,3 @@ app.get('/api/health', (_req: Request, res: Response) => {
 });
 
 export default app;
-
