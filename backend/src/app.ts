@@ -1,4 +1,7 @@
-import express, { Request, Response } from 'express';
+import express, { NextFunction, Request, Response } from 'express';
+import { errorHandler } from './middleware/error.middleware';
+import authRoutes from './routes/auth.routes';
+import { AppError } from './utils/AppError';
 
 const app = express();
 
@@ -10,5 +13,13 @@ app.get('/api/health', (_req: Request, res: Response) => {
     message: 'Industrial Asset Operations Hub API is running',
   });
 });
+
+app.use('/api/auth', authRoutes);
+
+app.use((_req: Request, _res: Response, next: NextFunction) => {
+  next(new AppError('Route not found', 404));
+});
+
+app.use(errorHandler);
 
 export default app;
